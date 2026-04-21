@@ -1,0 +1,43 @@
+config:
+  target: 'http://localhost:3000'
+  phases:
+    - duration: 10
+      arrivalRate: 20
+  defaults:
+    headers:
+      Content-Type: 'application/json'
+
+
+scenarios:
+  #  - name: Load Test - homepage
+  #    flow:
+  #      - get:
+  #          url: '/'
+
+  #  - name: Load Test - register with unique usernames
+  #    flow:
+  #      - function: "generateUniqueUsername"
+  #      - post:
+  #          url: '/register'
+  #          json:
+  #            username: "{{ username }}"
+  #            password: '1'
+  #            firstname: 'load test first name'
+  #            lastname: 'load test lastname'
+  #            role: '3'
+
+  - name: Load Test - login and JWT
+    flow:
+      - post:
+          url: '/login' #  Your login endpoint
+          json:
+            username: 'admin1' #  A valid username for the test
+            password: '1' #  The password for the test user
+          capture: # Capture the JWT token from the response
+            json: '$.token' #  Path to the token in the response.  Adjust as needed!
+            as: accessToken #  Store the token in a variable called "accessToken"
+      - get: #  A subsequent request that uses the JWT token
+          url: '/dashboard' #  An example protected endpoint
+          headers:
+            Authorization: 'Bearer {{accessToken}}' #  Use the captured token
+

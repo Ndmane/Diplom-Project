@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Dashboard</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script defer src="js/scripts.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jwt-decode/build/jwt-decode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <script>
+        // Redirect immediately before any content is displayed
+        (function() {
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                if (confirm("Session expired! Please log in again.")) {
+                    window.location.href = "login.html";
+                }
+                return;
+            }
+
+            try {
+                const decodedToken = jwt_decode(token);
+                const currentTime = Math.floor(Date.now() / 1000);
+
+                if (decodedToken.exp && decodedToken.exp < currentTime) {
+                    localStorage.removeItem("token");
+                    if (confirm("Session expired! Please log in again.")) {
+                        window.location.href = "login.html";
+                    }
+                    return;
+                }
+
+                // Allow access and set user details
+                $(document).ready(function() {
+                    $("#userinfo").text(decodedToken.username + " - " + decodedToken.firstname + " " + decodedToken.lastname);
+                    $("#username").text(decodedToken.username);
+                });
+
+            } catch (error) {
+                localStorage.removeItem("token");
+                if (confirm("Invalid session! Please log in again.")) {
+                    window.location.href = "login.html";
+                }
+            }
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #FF007F 0%, #FF6B00 50%, #00F7FF 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .navbar {
+            background: linear-gradient(to right, #FF007F, #FF6B00);
+            box-shadow: 0 4px 12px rgba(255, 0, 127, 0.5);
+        }
+        .sidebar {
+            background: linear-gradient(to bottom, #4B0082, #FF007F);
+            box-shadow: 0 4px 12px rgba(255, 0, 127, 0.5);
+        }
+        .main-section {
+            animation: fadeIn 1.2s ease-in-out;
+            flex: 1;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(30px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .welcome-card {
+            background: rgba(245, 230, 240, 0.95);
+            border: 3px solid #00F7FF;
+            box-shadow: 0 12px 24px rgba(255, 0, 127, 0.4), 0 0 16px rgba(0, 247, 255, 0.5);
+            border-radius: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .welcome-card::before {
+            content: '';
+            position: absolute;
+            top: -60%;
+            left: -60%;
+            width: 220%;
+            height: 220%;
+            background: radial-gradient(circle, rgba(255, 0, 127, 0.2) 0%, transparent 60%);
+            transform: rotate(30deg);
+            z-index: 0;
+        }
+        .welcome-card > * {
+            position: relative;
+            z-index: 1;
+        }
+        .nav-link, .logout-btn, .author-btn {
+            transition: all 0.3s ease;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.25rem;
+        }
+        .nav-link:hover, .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+        .author-btn {
+            background: linear-gradient(90deg, #FF007F, #FF6B00);
+            border: 2px solid #00F7FF;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            box-shadow: 0 2px 4px rgba(255, 0, 127, 0.3);
+        }
+        .author-btn:hover {
+            background: linear-gradient(90deg, #FF6B00, #FF007F);
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(255, 0, 127, 0.5);
+        }
+        .logout-btn {
+            background: linear-gradient(90deg, #FF007F, #FF6B00);
+            border: 2px solid #00F7FF;
+            color: white;
+            border-radius: 9999px;
+        }
+        footer {
+            background: linear-gradient(to right, #FF007F, #FF6B00);
+            color: white;
+            text-align: center;
+            padding: 1rem 0;
+            margin-top: auto;
+        }
+        h1, h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            background: linear-gradient(45deg, #FF007F, #00F7FF);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p, #userinfo {
+            color: #4B0082;
+        }
+        .menu-btn {
+            background: linear-gradient(90deg, #FF007F, #FF6B00);
+            border: 2px solid #00F7FF;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+        }
+        .menu-btn:hover {
+            background: linear-gradient(90deg, #FF6B00, #FF007F);
+            box-shadow: 0 4px 8px rgba(255, 0, 127, 0.5);
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+<!-- Navbar -->
+<nav class="navbar w-full py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-3xl font-bold">Job Application Dashboard</h1>
+        <div class="flex items-center space-x-4">
+            <p id="userinfo" class="text-white text-sm"></p>
+            <a class="author-btn inline-block font-semibold">Author Info</a>
+            <button class="menu-btn md:hidden" id="menu-btn">☰</button>
+        </div>
+    </div>
+</nav>
+
+<!-- Sidebar + Main Content Container -->
+<div class="flex flex-1">
+    <!-- Sidebar -->
+    <aside class="sidebar text-white w-64 space-y-6 py-6 px-4 hidden md:block">
+        <h2 class="text-xl font-semibold">Navigation</h2>
+        <nav>
+            <a href="predictor.html" class="nav-link block py-2 px-4">Make a Prediction</a>
+            <a href="predictor.html#logs" class="nav-link block py-2 px-4">View Prediction Logs</a>
+        </nav>
+        <button id="logoutBtn" class="logout-btn w-full py-2 font-semibold">Logout</button>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-section flex-1 p-6">
+        <div class="welcome-card w-full p-8 rounded-lg text-center">
+            <h2 class="text-3xl font-bold mb-4">Welcome, <span id="username"></span>!</h2>
+            <p class="text-[#4B0082]/70 mb-6">Access real-time job application predictions and review your interview success history.</p>
+            <div class="flex flex-col sm:flex-row justify-center gap-4 md:hidden">
+                <a href="predictor.html" class="nav-link bg-gradient-to-r from-[#FF007F] to-[#FF6B00] inline-block w-full sm:w-48 py-3 rounded-lg text-white font-semibold">Make a Prediction</a>
+                <a href="predictor.html#logs" class="nav-link bg-gradient-to-r from-[#FF007F] to-[#FF6B00] inline-block w-full sm:w-48 py-3 rounded-lg text-white font-semibold">View Prediction Logs</a>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Footer -->
+<footer>
+    <p>© 2025 Job Application Success - Creative Exam Project</p>
+</footer>
+</body>
+</html>

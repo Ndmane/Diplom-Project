@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Job Application Success</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jwt-decode/build/jwt-decode.min.js"></script>
+    <script src="js/scripts.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <script>
+        $(function() {
+            const token = localStorage.getItem("token");
+            if (token) {
+                try {
+                    const decoded = jwt_decode(token);
+                    const currentTime = Math.floor(Date.now() / 1000);
+                    if (decoded.exp && decoded.exp < currentTime) {
+                        alert("Session expired! Please log in again.");
+                        localStorage.removeItem("token");
+                        window.location.href = "login.html";
+                        return;
+                    }
+                    const role = decoded.role;
+                    switch(role) {
+                        case 1:
+                            window.location.href = "dashboard.html";
+                            break;
+                        case 2:
+                            window.location.href = "registered-user.html";
+                            break;
+                        case 3:
+                            window.location.href = "moderator.html";
+                            break;
+                        default:
+                            window.location.href = "unauthorized.html";
+                    }
+                } catch (error) {
+                    console.error("Token decoding failed:", error);
+                    alert("Invalid token!");
+                }
+            }
+        });
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #FF007F 0%, #FF6B00 50%, #00F7FF 100%);
+            overflow: hidden;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .form-container {
+            animation: fadeIn 1.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(30px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .form-card {
+            background: rgba(245, 230, 240, 0.95);
+            border: 3px solid #00F7FF;
+            box-shadow: 0 12px 24px rgba(255, 0, 127, 0.4), 0 0 16px rgba(0, 247, 255, 0.5);
+            border-radius: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            padding: 2.5rem;
+        }
+        .form-card::before {
+            content: '';
+            position: absolute;
+            top: -60%;
+            left: -60%;
+            width: 220%;
+            height: 220%;
+            background: radial-gradient(circle, rgba(255, 0, 127, 0.2) 0%, transparent 60%);
+            transform: rotate(30deg);
+            z-index: 0;
+        }
+        .form-card > * {
+            position: relative;
+            z-index: 1;
+        }
+        .input-field {
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.8);
+            border: 2px solid #00F7FF;
+            color: #4B0082;
+        }
+        .input-field:focus {
+            border-color: #FF007F;
+            box-shadow: 0 0 10px rgba(255, 0, 127, 0.6);
+            outline: none;
+        }
+        .login-btn {
+            background: linear-gradient(90deg, #FF007F, #FF6B00);
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+            border: 2px solid #00F7FF;
+        }
+        .login-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(255, 0, 127, 0.6);
+            background: linear-gradient(90deg, #FF6B00, #FF007F);
+        }
+        .error-msg {
+            transition: opacity 0.3s ease;
+            color: #FF007F;
+            font-weight: 600;
+        }
+        h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, #FF007F, #00F7FF);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p, a {
+            color: #4B0082;
+        }
+        a:hover {
+            color: #FF007F;
+        }
+    </style>
+</head>
+<body>
+<div class="form-container max-w-md w-full p-8">
+    <div class="form-card relative">
+        <div class="text-center mb-8">
+            <h2>Welcome to Job Success</h2>
+            <p class="text-sm mt-2">Predict Your Interview Chances</p>
+        </div>
+        <div class="relative">
+            <input id="username" type="text" placeholder="Username" class="input-field w-full p-3 rounded-lg mb-4">
+            <input id="password" type="password" placeholder="Password" class="input-field w-full p-3 rounded-lg mb-6">
+            <button id="loginBtn" class="login-btn w-full py-3 rounded-lg text-white">Login</button>
+            <p id="errorMsg" class="error-msg mt-4 text-center hidden"></p>
+        </div>
+        <div class="mt-6 text-center">
+            <p class="text-sm">Don't have an account? <a href="#" class="hover:underline">Sign up</a></p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

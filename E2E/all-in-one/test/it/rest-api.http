@@ -1,0 +1,26 @@
+### Get all products
+GET http://localhost:3000/
+Accept: application/json
+
+> {%
+    // Assert response status code
+    client.test("Request executed successfully", function() {
+        // Check if the response status code is 200 (OK)
+        client.assert(response.status === 200, "Response status is not 200");
+    });
+
+    // // Assert response headers
+    // client.test("Response content-type is JSON", function() {
+    //     // Check if the 'Content-Type' header is 'application/json; charset=utf-8'
+    //     client.assert(response.headers.valueOf("Content-Type") === "application/json; charset=utf-8", "Expected 'application/json; charset=utf-8'");
+    // });
+    //
+    // // Assert response body
+    // client.test("Response contains products", function() {
+    //     // Check if the response body is an array
+    //     client.assert(Array.isArray(response.body), "Response body is not an array");
+    //     // Check if the array is not empty
+    //     client.assert(response.body.length > 0, "Response body is empty");
+    // });
+%}
+

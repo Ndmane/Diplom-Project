@@ -1,0 +1,165 @@
+# Function 1
+
+CREATE OR REPLACE FUNCTION get_event_ticket_counts()
+RETURNS TABLE(event_name TEXT, ticket_count INT) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT e.name, COUNT(t.ticket_id)
+    FROM Events e
+    LEFT JOIN Tickets t ON e.event_id = t.event_id
+    GROUP BY e.name
+    ORDER BY ticket_count DESC;
+END;
+$$ LANGUAGE plpgsql;
+
+
+# Function 2
+
+CREATE OR REPLACE FUNCTION get_event_revenue(p_event_id INT)
+RETURNS NUMERIC AS $$
+DECLARE
+    total NUMERIC;
+BEGIN
+    SELECT COALESCE(SUM(p.amount), 0)
+    INTO total
+    FROM Payments p
+    JOIN Tickets t ON p.ticket_id = t.ticket_id
+    WHERE t.event_id = p_event_id;
+
+    RETURN total;
+END;
+$$ LANGUAGE plpgsql;
+
+# Function 3
+
+CREATE OR REPLACE FUNCTION register_attendee_and_ticket(
+    p_name VARCHAR,
+    p_email VARCHAR,
+    p_phone VARCHAR,
+    p_event_id INT,
+    p_ticket_type_id INT
+)
+RETURNS VOID AS $$
+DECLARE
+    new_attendee_id INT;
+BEGIN
+    INSERT INTO Attendees (full_name, email, phone)
+    VALUES (p_name, p_email, p_phone)
+    RETURNING attendee_id INTO new_attendee_id;
+
+    INSERT INTO Tickets (attendee_id, event_id, ticket_type_id)
+    VALUES (new_attendee_id, p_event_id, p_ticket_type_id);
+END;
+$$ LANGUAGE plpgsql;
+
+# Function 4
+
+CREATE OR REPLACE FUNCTION get_event_staff(p_event_id INT)
+RETURNS TABLE(staff_name TEXT, assigned_role TEXT) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT s.name, es.assigned_role
+    FROM Event_Staff es
+    JOIN Staff s ON es.staff_id = s.staff_id
+    WHERE es.event_id = p_event_id;
+END;
+$$ LANGUAGE plpgsql;
+
+
+# Trigger 1
+
+CREATE OR REPLACE FUNCTION auto_add_payment()
+RETURNS TRIGGER AS $$
+DECLARE
+    ticket_price NUMERIC;
+BEGIN
+    SELECT price INTO ticket_price
+    FROM Ticket_Types
+    WHERE ticket_type_id = NEW.ticket_type_id;
+
+    INSERT INTO Payments (ticket_id, amount, payment_method)
+    VALUES (NEW.ticket_id, ticket_price, 'Unspecified');
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_add_payment_after_ticket
+AFTER INSERT ON Tickets
+FOR EACH ROW
+EXECUTE FUNCTION auto_add_payment();
+
+# Trigger 2
+
+CREATE OR REPLACE FUNCTION check_venue_capacity()
+RETURNS TRIGGER AS $$
+DECLARE
+    venue_cap INT;
+BEGIN
+    SELECT capacity INTO venue_cap
+    FROM Venues
+    WHERE venue_id = NEW.venue_id;
+
+    IF venue_cap < 50 THEN
+        RAISE EXCEPTION 'Venue capacity is too small for an event.';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_check_capacity
+BEFORE INSERT ON Events
+FOR EACH ROW
+EXECUTE FUNCTION check_venue_capacity();
+
+# Trigger 3
+
+CREATE TABLE Ticket_Logs (
+    log_id SERIAL PRIMARY KEY,
+    ticket_id INT,
+    deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE FUNCTION log_ticket_deletion()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO Ticket_Logs (ticket_id)
+    VALUES (OLD.ticket_id);
+
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_log_ticket_delete
+AFTER DELETE ON Tickets
+FOR EACH ROW
+EXECUTE FUNCTION log_ticket_deletion();
+
+# Trigger 4
+
+CREATE OR REPLACE FUNCTION update_payment_date()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.payment_date := CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_update_payment_date
+BEFORE UPDATE OF amount ON Payments
+FOR EACH ROW
+EXECUTE FUNCTION update_payment_date();
+
+# Explain Analyze
+
+CREATE INDEX idx_grades_enrollment_id ON Grades(enrollment_id);
+
+EXPLAIN ANALYZE
+SELECT * FROM Grades WHERE enrollment_id = 10;
+
+EXPLAIN ANALYZE
+SELECT * FROM Grades WHERE enrollment_id = 10;
+
+
+CREATE INDEX idx_grades_enrollment_id ON enrollments(enrollment_id);

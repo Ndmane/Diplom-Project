@@ -1,0 +1,30 @@
+config:
+  target: 'http://localhost:3000'
+  phases:
+    - duration: 60
+      arrivalRate: 20
+  defaults:
+    headers:
+      Content-Type: 'application/json'
+  processor: 'utilities/processor.js'  # Correctly reference your JS file
+  engines:
+    js: {}
+
+scenarios:
+  - name: Load Test - homepage
+    flow:
+      - get:
+          url: '/'
+
+  - name: Load Test - register with unique usernames
+    flow:
+      - function: "generateUniqueUsername"
+      - post:
+          url: '/register'
+          json:
+            username: "{{ username }}"
+            password: '1'
+            firstname: 'load test first name'
+            lastname: 'load test lastname'
+            role: '3'
+

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Prediction</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jwt-decode@3.1.2/build/jwt-decode.min.js"></script>
+    <script defer src="js/scripts.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #FF007F 0%, #FF6B00 50%, #00F7FF 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .container {
+            animation: fadeIn 1.2s ease-in-out;
+            flex: 1;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(30px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: rgba(245, 230, 240, 0.95);
+            border: 3px solid #00F7FF;
+            box-shadow: 0 12px 24px rgba(255, 0, 127, 0.4), 0 0 16px rgba(0, 247, 255, 0.5);
+            border-radius: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: -60%;
+            left: -60%;
+            width: 220%;
+            height: 220%;
+            background: radial-gradient(circle, rgba(255, 0, 127, 0.2) 0%, transparent 60%);
+            transform: rotate(30deg);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .card > * {
+            position: relative;
+            z-index: 1;
+        }
+        .input-field {
+            border: 2px solid #00F7FF;
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.8);
+            color: #4B0082;
+            transition: all 0.3s ease;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #FF007F;
+            box-shadow: 0 0 10px rgba(255, 0, 127, 0.6);
+        }
+        .submit-btn, .back-btn, .toggle-btn, .view-btn {
+            background: linear-gradient(90deg, #FF007F, #FF6B00);
+            border: 2px solid #00F7FF;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.25rem;
+            transition: all 0.3s ease;
+        }
+        .submit-btn:hover, .back-btn:hover, .toggle-btn:hover, .view-btn:hover {
+            transform: translateY(-3px);
+            background: linear-gradient(90deg, #FF6B00, #FF007F);
+            box-shadow: 0 6px 16px rgba(255, 0, 127, 0.6);
+        }
+        footer {
+            background: linear-gradient(to right, #FF007F, #FF6B00);
+        }
+        h2, h3 {
+            font-family: 'Bebas Neue', sans-serif;
+            background: linear-gradient(45deg, #FF007F, #00F7FF);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p, span, th, td {
+            color: #4B0082;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+<div class="container max-w-6xl w-full mx-auto p-6">
+    <div class="card rounded-lg p-8 mb-8">
+        <div class="flex flex-col">
+            <h2 class="text-3xl font-semibold mb-6 text-center">Job Application Inputs</h2>
+            <div class="flex flex-col space-y-4 mb-8">
+                <select id="degree" required class="input-field">
+                    <option value="" disabled selected>Select Degree</option>
+                    <option value="none">None</option>
+                    <option value="bachelor">Bachelor's</option>
+                    <option value="master">Master's</option>
+                    <option value="phd">PhD</option>
+                </select>
+                <input type="number" id="experience_years" placeholder="Experience Years (0-30)" required min="0" max="30" step="0.1" class="input-field">
+                <input type="number" id="skill_match" placeholder="Skill Match % (0-100)" required min="0" max="100" step="0.1" class="input-field">
+                <button id="make-prediction-btn" class="submit-btn text-white py-3 rounded-md font-medium">Make Prediction</button>
+            </div>
+            <h3 class="text-xl font-medium mb-4 text-center">
+                Prediction Result:
+                <span id="model-result" class="text-[#4B0082]/70">Waiting for prediction...</span>
+            </h3>
+        </div>
+    </div>
+    <div class="flex flex-col sm:flex-row justify-center gap-4 mb-8">
+        <button id="toggle-charts-btn" class="toggle-btn text-white py-3 px-6 rounded-md font-medium">Show Charts</button>
+        <button id="view-prediction-btn" class="view-btn text-white py-3 px-6 rounded-md font-medium">View Prediction</button>
+    </div>
+    <div id="charts-section" class="hidden">
+        <div class="card rounded-lg p-8 mb-8">
+            <h2 class="text-2xl font-bold mb-4 text-center">Interview Success Bar Chart</h2>
+            <div id="chart"></div>
+        </div>
+        <div class="card rounded-lg p-8 mb-8">
+            <h2 class="text-2xl font-bold mb-4 text-center">Experience vs. Skill Match Scatter Chart</h2>
+            <div id="scatter-chart"></div>
+        </div>
+    </div>
+    <div id="logs-section" class="hidden">
+        <div id="logs" class="card rounded-lg p-8">
+            <h2 class="text-2xl font-bold mb-4 text-center">Prediction Logs</h2>
+            <table class="w-full border-collapse border border-[#00F7FF]">
+                <thead>
+                <tr class="bg-[#00F7FF]/20">
+                    <th class="border border-[#00F7FF] px-4 py-2">Degree</th>
+                    <th class="border border-[#00F7FF] px-4 py-2">Experience Years</th>
+                    <th class="border border-[#00F7FF] px-4 py-2">Skill Match %</th>
+                    <th class="border border-[#00F7FF] px-4 py-2">Interview</th>
+                    <th class="border border-[#00F7FF] px-4 py-2">Timestamp</th>
+                </tr>
+                </thead>
+                <tbody id="predictionLogsBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<footer class="w-full text-white text-center py-4 mt-auto">
+    <div class="max-w-6xl mx-auto flex justify-between items-center px-6">
+        <a href="dashboard.html" class="back-btn text-white py-2 px-4 rounded-md font-medium">Back to Dashboard</a>
+        <p>© 2025 Job Application Success - Creative Exam Project</p>
+    </div>
+</footer>
+<script>
+    $(function () {
+        let socket;
+        if (typeof io !== 'undefined') {
+            socket = io('http://localhost:3000', { transports: ['websocket'] });
+            $("#model-result").hide();
+            socket.on('connect', () => console.log('Socket.IO connected successfully'));
+            socket.on('connect_error', (error) => {
+                console.error('Socket.IO connection error:', error);
+                alert('Failed to connect to the server. Please ensure the server is running.');
+            });
+        } else {
+            console.error('Socket.IO is not defined.');
+            alert('Socket.IO library failed to load. Check the console.');
+        }
+
+        let barChart = null, scatterChart = null;
+
+        function updateBarChart() {
+            $.ajax({
+                url: 'http://localhost:3000/api/logs-pred',
+                type: 'GET',
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+                success: (data) => {
+                    const categories = data.map(item => item.will_get_interview ? 'Interview' : 'No Interview');
+                    const values = data.map(item => Number(item.counts_f));
+                    const colors = data.map(item => item.will_get_interview ? '#00F7FF' : '#FF007F');
+                    const barOptions = {
+                        series: [{ data: values }],
+                        chart: { height: 350, type: 'bar', background: 'rgba(245, 230, 240, 0.95)' },
+                        colors: colors,
+                        plotOptions: { bar: { columnWidth: '50%', distributed: true } },
+                        dataLabels: {
+                            enabled: true,
+                            textAnchor: 'middle',
+                            style: { colors: ['#4B0082'] },
+                            formatter: (val) => val
+                        },
+                        legend: { show: false },
+                        xaxis: {
+                            categories: categories,
+                            labels: { style: { colors: '#4B0082', fontSize: '14px' } },
+                            title: { text: 'Interview Status', style: { color: '#4B0082', fontSize: '16px' } }
+                        },
+                        yaxis: {
+                            title: { text: 'Count', style: { color: '#4B0082', fontSize: '16px' } },
+                            labels: { style: { colors: '#4B0082' } }
+                        },
+                        grid: { show: true, borderColor: '#00F7FF' }
+                    };
+                    if (!barChart) barChart = new ApexCharts(document.querySelector("#chart"), barOptions).render();
+                    else barChart.updateOptions({ xaxis: { categories }, colors: colors }).updateSeries([{ data: values }]);
+                },
+                error: (xhr) => {
+                    console.error('Error fetching bar chart data:', xhr.responseText);
+                    alert("Error fetching data for bar chart.");
+                }
+            });
+        }
+
+        function updateScatterChart() {
+            $.ajax({
+                url: 'http://localhost:3000/api/logs-pred_scatter',
+                type: 'GET',
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+                success: (data) => {
+                    const approvedData = data.filter(item => item.will_get_interview).map(item => [Number(item.experience_years), Number(item.skill_match)]);
+                    const deniedData = data.filter(item => !item.will_get_interview).map(item => [Number(item.experience_years), Number(item.skill_match)]);
+                    const scatterOptions = {
+                        series: [
+                            { name: "Interview", data: approvedData },
+                            { name: "No Interview", data: deniedData }
+                        ],
+                        chart: { height: 350, type: 'scatter', zoom: { enabled: true, type: 'xy' }, background: 'rgba(245, 230, 240, 0.95)' },
+                        colors: ['#00F7FF', '#FF007F'],
+                        dataLabels: { enabled: false },
+                        markers: { size: 8, opacity: 0.7 },
+                        legend: {
+                            show: true,
+                            position: 'top',
+                            horizontalAlign: 'center',
+                            labels: { colors: '#4B0082' }
+                        },
+                        xaxis: {
+                            min: 0, max: 30, tickAmount: 6,
+                            labels: { formatter: val => parseFloat(val).toFixed(1), style: { colors: '#4B0082' } },
+                            title: { text: 'Experience Years', style: { color: '#4B0082', fontSize: '16px' } }
+                        },
+                        yaxis: {
+                            min: 0, max: 100, tickAmount: 10,
+                            labels: { formatter: val => parseInt(val), style: { colors: '#4B0082' } },
+                            title: { text: 'Skill Match %', style: { color: '#4B0082', fontSize: '16px' } }
+                        },
+                        grid: { show: true, borderColor: '#00F7FF' }
+                    };
+                    if (!scatterChart) scatterChart = new ApexCharts(document.querySelector("#scatter-chart"), scatterOptions).render();
+                    else scatterChart.updateSeries([{ name: "Interview", data: approvedData }, { name: "No Interview", data: deniedData }]);
+                },
+                error: (xhr) => {
+                    console.error('Error fetching scatter chart data:', xhr.responseText);
+                    alert("Error fetching data for scatter chart.");
+                }
+            });
+        }
+
+        function updateLogsTable() {
+            $.ajax({
+                url: "http://localhost:3000/api/predictions",
+                method: "GET",
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+                success: (data) => {
+                    const logsTableBody = $("#predictionLogsBody");
+                    logsTableBody.empty();
+                    data.forEach(log => {
+                        logsTableBody.append(`
+              <tr>
+                <td class="border border-[#00F7FF] px-4 py-2">${log.degree}</td>
+                <td class="border border-[#00F7FF] px-4 py-2">${log.experience_years}</td>
+                <td class="border border-[#00F7FF] px-4 py-2">${log.skill_match}</td>
+                <td class="border border-[#00F7FF] px-4 py-2">${log.will_get_interview ? 'Yes' : 'No'}</td>
+                <td class="border border-[#00F7FF] px-4 py-2">${log.timestamp || 'N/A'}</td>
+              </tr>
+            `);
+                    });
+                },
+                error: (xhr) => {
+                    console.error('Error fetching prediction logs:', xhr.responseText);
+                    if (xhr.status === 401 || xhr.status === 403) {
+                        alert("Unauthorized or invalid token! Please log in again.");
+                        localStorage.removeItem("token");
+                        window.location.href = "login.html";
+                    } else {
+                        alert("Failed to fetch prediction logs. Please try again.");
+                    }
+                }
+            });
+        }
+
+        $("#toggle-charts-btn").on("click", () => {
+            console.log("Toggle Charts button clicked");
+            const chartsSection = $("#charts-section");
+            if (chartsSection.hasClass("hidden")) {
+                chartsSection.removeClass("hidden");
+                $(this).text("Hide Charts");
+                updateBarChart();
+                updateScatterChart();
+            } else {
+                chartsSection.addClass("hidden");
+                $(this).text("Show Charts");
+            }
+        });
+
+        $("#view-prediction-btn").on("click", () => {
+            console.log("View Prediction button clicked");
+            const logsSection = $("#logs-section");
+            if (logsSection.hasClass("hidden")) {
+                logsSection.removeClass("hidden");
+                $(this).text("Hide Prediction");
+                updateLogsTable();
+            } else {
+                logsSection.addClass("hidden");
+                $(this).text("View Prediction");
+            }
+        });
+
+        $("#make-prediction-btn").on("click", () => {
+            console.log("Make Prediction button clicked");
+            const degree = $("#degree").val();
+            const experience_years = parseFloat($("#experience_years").val().trim());
+            const skill_match = parseFloat($("#skill_match").val().trim());
+
+            if (!degree || isNaN(experience_years) || isNaN(skill_match)) {
+                alert("Please fill in all fields.");
+                return;
+            }
+            if (experience_years < 0 || experience_years > 30) {
+                alert("Experience Years must be between 0 and 30.");
+                return;
+            }
+            if (skill_match < 0 || skill_match > 100) {
+                alert("Skill Match % must be between 0 and 100.");
+                return;
+            }
+
+            console.log('Submitting prediction:', { degree, experience_years, skill_match });
+            $.post({
+                url: "/api/ml-model/send",
+                contentType: "application/json",
+                data: JSON.stringify({ degree, experience_years, skill_match }),
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+                success: (response) => {
+                    console.log("Data sent successfully:", response);
+                    $("#degree").val("");
+                    $("#experience_years").val("");
+                    $("#skill_match").val("");
+                    $("#model-result").text("Waiting for prediction...").show();
+                },
+                error: (xhr) => {
+                    console.error("Error submitting prediction:", xhr.responseText);
+                    alert("Error submitting prediction: " + (xhr.responseJSON?.error || "Unknown error"));
+                }
+            });
+        });
+
+        if (socket) {
+            socket.on('model-result', (data) => {
+                console.log("Received model output:", data);
+                if (typeof data.will_get_interview === 'undefined') {
+                    console.error("Invalid prediction format: 'will_get_interview' field missing");
+                    $("#model-result").html("<strong>Error: Invalid prediction format</strong>");
+                    return;
+                }
+                $("#model-result").fadeIn().html(`<strong>${data.will_get_interview ? 'Yes' : 'No'}</strong>`);
+
+                // Auto-update charts if visible
+                if (!$("#charts-section").hasClass("hidden")) {
+                    updateBarChart();
+                    updateScatterChart();
+                }
+
+                // Auto-update logs table if visible
+                if (!$("#logs-section").hasClass("hidden")) {
+                    updateLogsTable();
+                }
+            });
+        }
+    });
+</script>
+</body>
+</html>

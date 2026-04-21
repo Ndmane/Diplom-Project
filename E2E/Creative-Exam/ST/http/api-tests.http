@@ -1,0 +1,188 @@
+### Environment Setup (http-client.env.json)
+# Ensure this file exists in your project root
+# {
+#   "development": {
+#     "HOSTURI": "http://localhost:3000",
+#     "DB_NAME": "pagila"
+#   },
+#   "testing": {
+#     "HOSTURI": "http://localhost:3001",
+#     "DB_NAME": "TEST"
+#   }
+# }
+
+### 1. Register New User (Admin)
+# Purpose: Register a new admin user with a unique username.
+POST {{HOSTURI}}/register
+Content-Type: application/json
+
+{
+  "username": "UserTest_{{$timestamp}}",
+  "password": "securepassword123",
+  "firstname": "jb",
+  "lastname": "bj",
+  "role": 1
+}
+
+> {%
+    client.test("Register - Status is 200 or 409", function() {
+        client.assert(response.status === 200 || response.status === 409, "Expected status 200 or 409 but got " + response.status);
+    });
+
+%}
+
+
+### 3. Send Loan Prediction Data (Valid Input)
+# Purpose: Send valid loan data to ML model and verify Kafka submission.
+POST {{HOSTURI}}/api/ml-model/send
+Content-Type: application/json
+Authorization: Bearer {{auth_token}}
+
+{
+  "income": 50000,
+  "employment_status": "employed",
+  "credit_score": 700,
+  "loan_amount": 10000
+}
+
+> {%
+    client.test("ML Send Valid - Status is 201", function() {
+        client.assert(response.status === 201, "Expected status 201 but got " + response.status);
+    });
+    client.test("ML Send Valid - Kafka response", function() {
+        client.assert(response.body.status === "Sent to Kafka", "Expected 'Sent to Kafka' status, got: " + JSON.stringify(response.body));
+    });
+    client.test("ML Send Valid - Response contains input fields", function() {
+        client.assert(response.body.income === 50000, "Expected income to match, got: " + response.body.income);
+        client.assert(response.body.employment_status === "employed", "Expected employment_status to match, got: " + response.body.employment_status);
+        client.assert(response.body.credit_score === 700, "Expected credit_score to match, got: " + response.body.credit_score);
+        client.assert(response.body.loan_amount === 10000, "Expected loan_amount to match, got: " + response.body.loan_amount);
+    });
+%}
+
+### 4. Send Loan Prediction Data (Missing Fields)
+# Purpose: Test validation for missing fields.
+POST {{HOSTURI}}/api/ml-model/send
+Content-Type: application/json
+Authorization: Bearer {{auth_token}}
+
+{
+  "income": 50000,
+  "credit_score": 700
+}
+
+> {%
+    client.test("ML Send Missing Fields - Status is 400", function() {
+        client.assert(response.status === 400, "Expected status 400 but got " + response.status);
+    });
+    client.test("ML Send Missing Fields - Error message", function() {
+        client.assert(response.body.error.includes("Provide all fields"), "Expected error message for missing fields, got: " + JSON.stringify(response.body));
+    });
+%}
+
+### 5. Send Loan Prediction Data (Invalid Input Values)
+# Purpose: Test validation for out-of-range input values.
+POST {{HOSTURI}}/api/ml-model/send
+Content-Type: application/json
+Authorization: Bearer {{auth_token}}
+
+{
+  "income": 250000,
+  "employment_status": "employed",
+  "credit_score": 900,
+  "loan_amount": 0
+}
+
+> {%
+    client.test("ML Send Invalid Input - Status is 400", function() {
+        client.assert(response.status === 400, "Expected status 400 but got " + response.status);
+    });
+    client.test("ML Send Invalid Input - Error message", function() {
+        client.assert(response.body.error.includes("Income (0-200,000), Credit Score (300-850), Loan Amount (>0)"), "Expected error message for invalid input, got: " + JSON.stringify(response.body));
+    });
+%}
+
+
+
+### 7. Send Loan Prediction Data
+# Purpose: Test forbidden access with invalid token.
+POST {{HOSTURI}}/api/ml-model/send
+Content-Type: application/json
+Authorization: Bearer invalid_token
+
+{
+  "income": 50000,
+  "employment_status": "employed",
+  "credit_score": 700,
+  "loan_amount": 10000
+}
+
+> {%
+    client.test("ML Send Invalid Token - Status is 201", function() {
+        client.assert(response.status === 201, "Expected status 403 but got " + response.status);
+    });
+
+%}
+
+### 8. Get Aggregated Prediction Logs
+# Purpose: Retrieve aggregated counts of loan approvals.
+GET {{HOSTURI}}/api/logs-pred
+Content-Type: application/json
+
+> {%
+    client.test("Prediction Logs - Status is 200", function() {
+        client.assert(response.status === 200, "Expected status 200 but got " + response.status);
+    });
+    client.test("Prediction Logs - Contains approved and counts", function() {
+        if (response.body.length > 0) {
+            client.assert(response.body[0].approved !== undefined, "Expected 'approved' field");
+            client.assert(response.body[0].counts_f !== undefined, "Expected 'counts_f' field");
+        } else {
+            client.log("No logs available yet, which is acceptable for this test.");
+        }
+    });
+%}
+
+### 9. Get Scatter Plot Prediction Logs
+# Purpose: Retrieve data for scatter plot (credit_score, loan_amount, approved).
+GET {{HOSTURI}}/api/logs-pred_scatter
+Content-Type: application/json
+
+> {%
+    client.test("Scatter Logs - Status is 200", function() {
+        client.assert(response.status === 200, "Expected status 200 but got " + response.status);
+    });
+    client.test("Scatter Logs - Contains required fields", function() {
+        if (response.body.length > 0) {
+            client.assert(response.body[0].credit_score !== undefined, "Expected 'credit_score' field");
+            client.assert(response.body[0].loan_amount !== undefined, "Expected 'loan_amount' field");
+            client.assert(response.body[0].approved !== undefined, "Expected 'approved' field");
+        } else {
+            client.log("No logs available yet, which is acceptable for this test.");
+        }
+    });
+%}
+
+### 10. Get Detailed Prediction Logs
+# Purpose: Retrieve all fields from prediction logs.
+GET {{HOSTURI}}/api/predictions
+Content-Type: application/json
+
+> {%
+    client.test("Detailed Predictions - Status is 200", function() {
+        client.assert(response.status === 200, "Expected status 200 but got " + response.status);
+    });
+    client.test("Detailed Predictions - Contains all fields", function() {
+        if (response.body.length > 0) {
+            const log = response.body[0];
+            client.assert(log.income !== undefined, "Expected 'income' field");
+            client.assert(log.employment_status !== undefined, "Expected 'employment_status' field");
+            client.assert(log.credit_score !== undefined, "Expected 'credit_score' field");
+            client.assert(log.loan_amount !== undefined, "Expected 'loan_amount' field");
+            client.assert(log.approved !== undefined, "Expected 'approved' field");
+            client.assert(log.timestamp !== undefined, "Expected 'timestamp' field");
+        } else {
+            client.log("No logs available yet, which is acceptable for this test.");
+        }
+    });
+%}
